@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yatrafy GenAI - Dual Mode Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #0f172a 100%);
+            color: #e5e7eb;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* === OPENING SCREEN === */
+        .opening-screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(10, 10, 10, 0.98);
+            z-index: 100;
+            transition: opacity 0.8s ease;
+        }
+
+        .opening-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .brand-logo {
+            font-size: 64px;
+            margin-bottom: 20px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-15px);
+            }
+        }
+
+        .tagline {
+            font-size: 32px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #0ea5e9, #0d9488);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .sub-tagline {
+            font-size: 16px;
+            opacity: 0.7;
+            margin-bottom: 50px;
+        }
+
+        .mode-buttons {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .mode-btn {
+            padding: 16px 32px;
+            border: none;
+            border-radius: 30px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .play-mode-btn {
+            background: linear-gradient(135deg, #0ea5e9 0%, #0d9488 100%);
+            color: white;
+            box-shadow: 0 10px 30px rgba(14, 165, 233, 0.4);
+        }
+
+        .play-mode-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 40px rgba(14, 165, 233, 0.6);
+        }
+
+        .interactive-mode-btn {
+            background: #1f2937;
+            color: #e5e7eb;
+            border: 2px solid #0d9488;
+        }
+
+        .interactive-mode-btn:hover {
+            background: #2d3748;
+            transform: scale(1.05);
+        }
+
+        /* === CHAT CONTAINER === */
+        .chat-container {
+            width: 100%;
+            max-width: 950px;
+            height: 90vh;
+            background: rgba(15, 15, 15, 0.95);
+            border: 1px solid #2d2d2d;
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+            opacity: 0;
+            transform: scale(0.95);
+            transition: all 0.8s ease;
+        }
+
+        .chat-container.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .chat-header {
+            background: linear-gradient(90deg, #0ea5e9 0%, #0d9488 100%);
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #2d2d2d;
+        }
+
+        .chat-header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .reset-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 25px;
+            background: #111827;
+        }
+
+        .message {
+            margin-bottom: 25px;
+            opacity: 0;
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            to {
+                opacity: 1;
+            }
+        }
+
+        .user-message {
+            text-align: right;
+        }
+
+        .message-bubble {
+            display: inline-block;
+            max-width: 85%;
+            padding: 14px 20px;
+            border-radius: 18px;
+            line-height: 1.6;
+        }
+
+        .user-message .message-bubble {
+            background: #0d9488;
+            color: white;
+            border-bottom-right-radius: 6px;
+        }
+
+        .ai-message .message-bubble {
+            background: #1f2937;
+            color: #e5e7eb;
+            border: 1px solid #374151;
+            border-bottom-left-radius: 6px;
+            text-align: left;
+        }
+
+        .typing-indicator {
+            padding: 15px 25px;
+            display: none;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 5px;
+        }
+
+        .typing-dots span {
+            width: 8px;
+            height: 8px;
+            background: #0ea5e9;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite;
+        }
+
+        .typing-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            60%,
+            100% {
+                transform: translateY(0);
+            }
+
+            30% {
+                transform: translateY(-10px);
+            }
+        }
+
+        /* === TRIP CARDS === */
+        .trip-cards {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .trip-card {
+            background: #0a0a0a;
+            border: 1px solid #2d2d2d;
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .trip-card:hover {
+            transform: translateY(-5px);
+            border-color: #0ea5e9;
+            box-shadow: 0 8px 25px rgba(14, 165, 233, 0.2);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #2d2d2d;
+        }
+
+        .card-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: #0ea5e9;
+            line-height: 1.4;
+        }
+
+        .card-price {
+            font-size: 24px;
+            font-weight: 700;
+            color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+            padding: 4px 10px;
+            border-radius: 8px;
+        }
+
+        .card-section {
+            margin-bottom: 12px;
+        }
+
+        .card-section strong {
+            color: #7dd3fc;
+            font-weight: 600;
+        }
+
+        .price-breakdown {
+            background: rgba(13, 148, 136, 0.08);
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px 0;
+            border-left: 3px solid #0d9488;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .price-breakdown div {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 0;
+        }
+
+        .micro-reason {
+            background: rgba(14, 165, 233, 0.08);
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #0ea5e9;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .weather-crowd {
+            background: rgba(245, 158, 11, 0.08);
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #f59e0b;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .alternate-dates {
+            background: rgba(139, 92, 246, 0.08);
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #8b5cf6;
+            font-size: 14px;
+            line-height: 1.6;
+            font-weight: 500;
+        }
+
+        .booking-prompt {
+            background: linear-gradient(90deg, rgba(14, 165, 233, 0.2) 0%, rgba(13, 148, 136, 0.2) 100%);
+            padding: 14px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-weight: 600;
+            color: #7dd3fc;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            border: 1px solid rgba(14, 165, 233, 0.3);
+        }
+
+        .booking-prompt:hover {
+            background: linear-gradient(90deg, rgba(14, 165, 233, 0.3) 0%, rgba(13, 148, 136, 0.3) 100%);
+            transform: scale(1.02);
+            box-shadow: 0 4px 15px rgba(14, 165, 233, 0.2);
+        }
+
+        /* === CONVERSATION STARTERS === */
+        .conversation-starters {
+            padding: 20px 25px;
+            background: #0f172a;
+            border-top: 1px solid #2d2d2d;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+        }
+
+        .starter-btn {
+            background: #1f2937;
+            border: 1px solid #374151;
+            color: #e5e7eb;
+            padding: 10px 16px;
+            border-radius: 20px;
+            white-space: nowrap;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+        }
+
+        .starter-btn:hover {
+            background: #374151;
+            border-color: #0ea5e9;
+            transform: translateY(-2px);
+        }
+
+        .starter-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* === DUMMY INPUT BOX === */
+        .dummy-input-container {
+            padding: 20px 25px;
+            background: #0f172a;
+            border-top: 1px solid #2d2d2d;
+            display: none;
+        }
+
+        .dummy-input-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .dummy-textbox {
+            flex: 1;
+            padding: 12px 18px;
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 25px;
+            color: #9ca3af;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .dummy-send-btn {
+            width: 42px;
+            height: 42px;
+            background: #0d9488;
+            border: none;
+            border-radius: 50%;
+            color: white;
+            cursor: not-allowed;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            opacity: 0.6;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #111827;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- === OPENING SCREEN === -->
+    <div class="opening-screen" id="openingScreen">
+        <div class="brand-logo">🧞</div>
+        <div class="tagline">Meet YatraGenie</div>
+        <div class="sub-tagline">Your AI assistant that plans & books entire trips in one chat</div>
+
+        <div class="mode-buttons">
+            <button class="mode-btn play-mode-btn" onclick="startPlayMode()">
+                ▶ Play Demo
+            </button>
+            <button class="mode-btn interactive-mode-btn" onclick="startInteractiveMode()">
+                💬 Interactive Mode
+            </button>
+        </div>
+
+        <div style="font-size: 13px; opacity: 0.6;">
+            Choose a mode to experience YatraGenie
+        </div>
+    </div>
+
+    <!-- === CHAT CONTAINER === -->
+    <div class="chat-container" id="chatContainer">
+        <div class="chat-header">
+            <h1>🧞 YatraGenie - AI Travel Assistant</h1>
+            <button class="reset-btn" onclick="resetToOpening()">← Back to Modes</button>
+        </div>
+
+        <div class="chat-messages" id="chatMessages"></div>
+
+        <div class="typing-indicator" id="typingIndicator">
+            <div class="typing-dots">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+
+        <!-- Conversation Starters (always visible) -->
+        <div class="conversation-starters" id="starters">
+            <button class="starter-btn" onclick="runScenario('workcation')">
+                Quiet workcation near Mumbai
+            </button>
+            <button class="starter-btn" onclick="runScenario('solo')">
+                Solo female traveler in Asia
+            </button>
+            <button class="starter-btn" onclick="runScenario('corporate')">
+                Work trip to Bengaluru
+            </button>
+            <button class="starter-btn" onclick="runScenario('family')">
+                Family vacation to Rajasthan
+            </button>
+        </div>
+
+        <!-- Dummy Input Box (Interactive Mode only) -->
+        <div class="dummy-input-container" id="dummyInputContainer">
+            <div class="dummy-input-wrapper">
+                <input type="text" class="dummy-textbox" placeholder="Type your request here (demo mode)..." readonly>
+                <button class="dummy-send-btn" disabled>➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const conversations = {
+            workcation: {
+                user: "Find me a quiet 3-day workcation near Mumbai with good WiFi.",
+                ai: `Nice — I found three quiet 3-day workcation picks near Mumbai (farmstay / glamping / low-key resort) that prioritise good Wi-Fi and peace. Prices below are live-estimate bundles (Accommodation + Round-trip cab from Mumbai + one local activity / coworking add-on).
+
+<div class="trip-cards">
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip Card A — Lonavala: Quiet Farmstay</span>
+<span class="card-price">₹20,000</span>
+</div>
+<div class="card-section"><strong>Where:</strong> Lonavala farmstay (Tooth Mountain Farms / Thakur's Farm)</div>
+<div class="card-section"><strong>Dates:</strong> Fri–Sun — alternate (midweek Tue–Thu) for quieter crowds.</div>
+<div class="price-breakdown">
+<div><span>Accommodation (2 nights):</span> <span>₹14,000</span></div>
+<div><span>Round-trip cab (Mumbai ↔ Lonavala):</span> <span>₹5,000</span></div>
+<div><span>Local add-on (coworking desk + bonfire):</span> <span>₹1,000</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> 90–150 km from Mumbai (≈2–3 hrs) — many farm stays explicitly list Wi-Fi and private, green plots suitable for focused work.</div>
+<div class="weather-crowd"><strong>Weather & crowd:</strong> Pleasant in dry/cool season — weekends draw crowds; midweek is quieter.</div>
+<div class="alternate-dates"><strong>Alternate dates:</strong> Move stay to Tue–Thu (±3 days) to reduce crowding.</div>
+<div class="booking-prompt">Ready to book the farmhouse + cab + coworking add-on for ₹20,000?</div>
+</div>
+
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip Card B — Alibaug: Secluded Villa</span>
+<span class="card-price">₹25,500</span>
+</div>
+<div class="card-section"><strong>Where:</strong> Alibaug private villa / farmhouse (Revdanda / Kanakeshwar)</div>
+<div class="card-section"><strong>Dates:</strong> Fri–Sun — alternate midweek (Mon–Wed) for quiet.</div>
+<div class="price-breakdown">
+<div><span>Accommodation (2 nights):</span> <span>₹18,000</span></div>
+<div><span>Round-trip cab:</span> <span>₹6,000</span></div>
+<div><span>Activity (beach walk / yoga):</span> <span>₹1,500</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> Coastal, private villas give sea-air + fewer crowds; good for mixing focused work with short beach breaks.</div>
+<div class="weather-crowd"><strong>Weather & crowd:</strong> Coastal breeze — weekends busiest; pick midweek for total quiet.</div>
+<div class="alternate-dates"><strong>Alternate dates:</strong> Shift to Mon–Wed (±3 days) to avoid weekend crowds.</div>
+<div class="booking-prompt">Ready to book the villa + cab + beach activity for ₹25,500?</div>
+</div>
+
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip Card C — Igatpuri: Hillside Resort</span>
+<span class="card-price">₹20,300</span>
+</div>
+<div class="card-section"><strong>Where:</strong> Igatpuri resort / private homestay (quiet hill-valley stays)</div>
+<div class="card-section"><strong>Dates:</strong> Fri–Sun — alternate midweek for minimal guests.</div>
+<div class="price-breakdown">
+<div><span>Accommodation (2 nights):</span> <span>₹13,000</span></div>
+<div><span>Round-trip cab (Mumbai ↔ Igatpuri):</span> <span>₹6,500</span></div>
+<div><span>Activity (nature walk / trek):</span> <span>₹800</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> Elevated valley location with calmer ambient noise; several resorts emphasize peaceful grounds and business-friendly Wi-Fi.</div>
+<div class="weather-crowd"><strong>Weather & crowd:</strong> Pleasant hill weather; weekends can have family groups — midweek stays are quieter.</div>
+<div class="alternate-dates"><strong>Alternate dates:</strong> Move to Tue–Thu (±3 days) to avoid higher weekend occupancy.</div>
+<div class="booking-prompt">Ready to book the resort + cab + nature walk for ₹20,300?</div>
+</div>
+</div>`
+            },
+            solo: {
+                user: "Where can I go as a solo female traveler in Asia in late October?",
+                ai: `Perfect choice for solo exploration! Here are three safe, vetted destinations for solo female travelers in Asia, optimized for late Oct (post-monsoon, pre-peak season).
+
+<div class="trip-cards">
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip Card A — Hoi An, Vietnam</span>
+<span class="card-price">₹38,000</span>
+</div>
+<div class="card-section"><strong>Where:</strong> Hoi An ancient town + An Bang Beach area</div>
+<div class="card-section"><strong>Dates:</strong> Oct 28–Nov 4 (7 days) — ideal weather window.</div>
+<div class="price-breakdown">
+<div><span>Accommodation (7 nights, women-friendly hostels):</span> <span>₹12,000</span></div>
+<div><span>Flights (round-trip from Mumbai):</span> <span>₹22,000</span></div>
+<div><span>Activities / transport:</span> <span>₹4,000</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> UNESCO town with pedestrian-only zones, established solo travel scene, and 200+ tailoring shops with women owners.</div>
+<div class="weather-crowd"><strong>Safety & vibes:</strong> Very low crime; evenings are lively with lanterns and night markets. English widely spoken.</div>
+<div class="alternate-dates"><strong>Pro tips:</strong> Stay at "Tomodachi House" (women-only dorms available); join free walking tours to meet others.</div>
+<div class="booking-prompt">Ready to book Hoi An package (flights + stays + activities) for ₹38,000?</div>
+</div>
+
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip Card B — Luang Prabang, Laos</span>
+<span class="card-price">₹42,500</span>
+</div>
+<div class="card-section"><strong>Where:</strong> Luang Prabang (mountain town, Mekong River)</div>
+<div class="card-section"><strong>Dates:</strong> Nov 1–8 (7 days) — cool, dry season begins.</div>
+<div class="price-breakdown">
+<div><span>Accommodation (7 nights, boutique guesthouses):</span> <span>₹14,000</span></div>
+<div><span>Flights (round-trip from Mumbai):</span> <span>₹24,000</span></div>
+<div><span>Activities (temple visits, Kuang Si Falls):</span> <span>₹4,500</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> Tranquil Buddhist town with strong female monk community; very respectful culture toward women travelers.</div>
+<div class="weather-crowd"><strong>Safety & vibes:</strong> Extremely safe; slow-paced, spiritual atmosphere. Perfect for reflection + light trekking.</div>
+<div class="alternate-dates"><strong>Pro tips:</strong> Book "Villa Chitdara" (women-run); morning alms-giving ceremony is a must-see.</div>
+<div class="booking-prompt">Ready to book Luang Prabang package for ₹42,500?</div>
+</div>
+
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip Card C — Gokarna, India</span>
+<span class="card-price">₹18,200</span>
+</div>
+<div class="card-section"><strong>Where:</strong> Gokarna (Karnataka coast, south of Goa)</div>
+<div class="card-section"><strong>Dates:</strong> Oct 27–30 (4 days) — post-monsoon green, fewer crowds than Goa.</div>
+<div class="price-breakdown">
+<div><span>Accommodation (3 nights, beach huts):</span> <span>₹4,200</span></div>
+<div><span>Train (Mumbai ↔ Gokarna):</span> <span>₹3,000</span></div>
+<div><span>Local experiences / food:</span> <span>₹11,000</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> Laid-back coastal town with solo traveler hostels; "Om Beach" has women-only sections and yoga retreats.</div>
+<div class="weather-crowd"><strong>Safety & vibes:</strong> Safer and less commercial than Goa; strong Israeli/European backpacker community.</div>
+<div class="alternate-dates"><strong>Pro tips:</strong> Stay at "Zostel Gokarna" (secure, female dorms); avoid isolated beaches after sunset.</div>
+<div class="booking-prompt">Ready to book Gokarna train + stays for ₹18,200?</div>
+</div>
+</div>`
+            },
+            corporate: {
+                user: "Work trip to Bengaluru near Koramangala office.",
+                ai: `Here are three optimized options for a 2-day work trip (Mon-Tue), prioritizing <30 min commute to Koramangala.
+
+<div class="trip-cards">
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Option A — The Oterra, Koramangala</span>
+<span class="card-price">₹12,800</span>
+</div>
+<div class="card-section"><strong>Where:</strong> The Oterra Hotel, Koramangala 5th Block (2.3 km from your client)</div>
+<div class="card-section"><strong>Dates:</strong> Mon 9 AM check-in → Wed 11 AM check-out.</div>
+<div class="price-breakdown">
+<div><span>Accommodation (2 nights, Executive Room):</span> <span>₹11,000</span></div>
+<div><span>Airport transfers (round-trip):</span> <span>₹1,800</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> Walking distance to 100+ startups; in-house business center + 24/7 coffee shop for late-night prep.</div>
+<div class="weather-crowd"><strong>Commute time:</strong> 8 min drive / 20 min walk to Koramangala offices.</div>
+<div class="alternate-dates"><strong>Business perks:</strong> Free high-speed Wi-Fi (100 Mbps), 24/7 room service, meeting rooms available at ₹500/hr.</div>
+<div class="booking-prompt">Ready to book The Oterra + airport transfers for ₹12,800?</div>
+</div>
+
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Option B — The Paul, Indiranagar</span>
+<span class="card-price">₹15,500</span>
+</div>
+<div class="card-section"><strong>Where:</strong> The Paul Bangalore, Indiranagar (4.8 km from Koramangala)</div>
+<div class="card-section"><strong>Dates:</strong> Mon 10 AM → Wed 12 PM (late checkout included).</div>
+<div class="price-breakdown">
+<div><span>Accommodation (2 nights, Deluxe Suite):</span> <span>₹13,500</span></div>
+<div><span>Airport transfers + local cab (4 hrs):</span> <span>₹2,000</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> Quieter, residential area; larger rooms with separate work desk; proximity to Indiranagar Metro.</div>
+<div class="weather-crowd"><strong>Commute time:</strong> 15 min drive to Koramangala (non-peak); 25 min (peak hours).</div>
+<div class="alternate-dates"><strong>Business perks:</strong> Suite includes mini-boardroom table; complimentary breakfast until 10:30 AM; laundry express (2-hr).</div>
+<div class="booking-prompt">Ready to book The Paul + cab package for ₹15,500?</div>
+</div>
+
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Option C — Sterling Mac, Silk Board</span>
+<span class="card-price">₹9,200</span>
+</div>
+<div class="card-section"><strong>Where:</strong> Sterling Mac Hotel, Silk Board (3.1 km from Koramangala)</div>
+<div class="card-section"><strong>Dates:</strong> Mon 9 AM → Wed 11 AM.</div>
+<div class="price-breakdown">
+<div><span>Accommodation (2 nights, Studio Apt):</span> <span>₹7,500</span></div>
+<div><span>Airport transfers:</span> <span>₹1,700</span></div>
+</div>
+<div class="micro-reason"><strong>Micro-reason:</strong> Functional, budget-friendly; kitchenette for midnight coffee; right at Silk Board junction for easy auto/cab access.</div>
+<div class="weather-crowd"><strong>Commute time:</strong> 12 min drive to Koramangala; direct bus route (#330).</div>
+<div class="alternate-dates"><strong>Business perks:</strong> In-room microwave & fridge; 24/7 reception; proximity to Bowring Hospital (emergency).</div>
+<div class="booking-prompt">Ready to book Sterling Mac Studio + transfers for ₹9,200?</div>
+</div>
+</div>`
+            },
+            family: {
+                user: "Family vacation to Rajasthan with teens and grandparents.",
+                ai: `Here are three family-optimized Rajasthan itineraries (6 nights/7 days) that balance adventure for teens with comfort for grandparents, including accessible transport and multi-age activities.
+
+<div class="trip-cards">
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip A — Jaipur + Ranthambore</span>
+<span class="card-price">₹1,25,000</span>
+</div>
+<div class="card-section"><strong>Itinerary:</strong> Jaipur (3 nights) → Ranthambore (2 nights) → Jaipur (1 night)</div>
+<div class="card-section"><strong>Dates:</strong> Dec 15–21 (winter break, pleasant weather).</div>
+<div class="price-breakdown">
+<div><span>Accommodation (6 nights, family suites):</span> <span>₹48,000</span></div>
+<div><span>Private AC Innova (full trip):</span> <span>₹35,000</span></div>
+<div><span>Activities (elephant village, safari, light & sound):</span> <span>₹42,000</span></div>
+</div>
+<div class="micro-reason"><strong>Teen highlights:</strong> Elephant polo, Ranthambore tiger safari (4x4 Jeep), zip-lining at Neemrana Fort.</div>
+<div class="weather-crowd"><strong>Grandparent-friendly:</strong> Guided Amber Fort tour with golf carts; Chokhi Dhani dinner with folk performances (seated).</div>
+<div class="alternate-dates"><strong>Accessibility:</strong> All hotels have elevators & wheelchair ramps; safari jeeps have elder-friendly steps.</div>
+<div class="booking-prompt">Ready to book Jaipur-Ranthambore family package for ₹1,25,000?</div>
+</div>
+
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip B — Udaipur + Mount Abu</span>
+<span class="card-price">₹1,18,500</span>
+</div>
+<div class="card-section"><strong>Itinerary:</strong> Udaipur (4 nights) → Mount Abu (2 nights)</div>
+<div class="card-section"><strong>Dates:</strong> Dec 20–26 (Christmas week, cooler hill weather).</div>
+<div class="price-breakdown">
+<div><span>Accommodation (6 nights, lake-view & hill resorts):</span> <span>₹52,000</span></div>
+<div><span>Private AC Tempo Traveller (12-seater):</span> <span>₹31,500</span></div>
+<div><span>Activities (boat rides, ropeway, Dilwara Temples):</span> <span>₹35,000</span></div>
+</div>
+<div class="micro-reason"><strong>Teen highlights:</strong> Speed boat on Lake Pichola, trekking to Guru Shikar (Mount Abu), Instagram cafes.</div>
+<div class="weather-crowd"><strong>Grandparent-friendly:</strong> Sunset boat cruise (seated), Nakki Lake paddle boats (slow pace), Dilwara Temples (level access).</div>
+<div class="alternate-dates"><strong>Accessibility:</strong> Mount Abu hotels include oxygen support (altitude); Udaipur palace lifts available.</div>
+<div class="booking-prompt">Ready to book Udaipur-Mount Abu package for ₹1,18,500?</div>
+</div>
+
+<div class="trip-card">
+<div class="card-header">
+<span class="card-title">Trip C — Jodhpur + Jaisalmer</span>
+<span class="card-price">₹1,08,000</span>
+</div>
+<div class="card-section"><strong>Itinerary:</strong> Jodhpur (3 nights) → Jaisalmer (3 nights)</div>
+<div class="card-section"><strong>Dates:</strong> Jan 10–16 (post-New Year, mild desert days).</div>
+<div class="price-breakdown">
+<div><span>Accommodation (6 nights, heritage havelis):</span> <span>₹44,000</span></div>
+<div><span>Private AC Innova:</span> <span>₹38,000</span></div>
+<div><span>Activities (camel safari, dune bashing, markets):</span> <span>₹26,000</span></div>
+</div>
+<div class="micro-reason"><strong>Teen highlights:</strong> Camel safari (short 2-hr), paramotoring over Thar, haunted Kuldhara village exploration.</div>
+<div class="weather-crowd"><strong>Grandparent-friendly:</strong> Mehrangarh Fort elevator access; cultural evening at Desert Camp (seated, folk music).</div>
+<div class="alternate-dates"><strong>Accessibility:</strong> Desert camps have medical tents; Jaisalmer hotels offer 24/7 doctor-on-call.</div>
+<div class="booking-prompt">Ready to book Jodhpur-Jaisalmer desert package for ₹1,08,000?</div>
+</div>
+</div>`
+            }
+        };
+
+        let isPlaying = false;
+        let currentMode = null;
+
+        // === MODE SELECTORS ===
+        function startPlayMode() {
+            currentMode = 'play';
+            hideOpening();
+
+            // Pick random scenario
+            const scenarios = ['workcation', 'solo', 'corporate', 'family'];
+            const randomScenario = scenarios[Math.floor(Math.random() * scenarios.length)];
+
+            setTimeout(() => {
+                runFullDemo(randomScenario);
+            }, 800);
+        }
+
+        function startInteractiveMode() {
+            currentMode = 'interactive';
+            hideOpening();
+
+            setTimeout(() => {
+                runIntro();
+                document.getElementById('dummyInputContainer').style.display = 'block';
+            }, 800);
+        }
+
+        function hideOpening() {
+            const openingScreen = document.getElementById('openingScreen');
+            const chatContainer = document.getElementById('chatContainer');
+
+            openingScreen.classList.add('hidden');
+            chatContainer.classList.add('active');
+        }
+
+        // === CHAT FLOW LOGIC ===
+        function runFullDemo(scenarioKey) {
+            const chatMessages = document.getElementById('chatMessages');
+            chatMessages.innerHTML = '';
+
+            document.querySelectorAll('.starter-btn').forEach(btn => {
+                btn.disabled = true;
+            });
+
+            const convo = conversations[scenarioKey];
+
+            // Step 1: User greeting
+            setTimeout(() => {
+                addMessage("Hi there! 👋", true);
+            }, 500);
+
+            // Step 2: Bot intro
+            setTimeout(() => {
+                showTyping(2500);
+                const introMessage = `Hi there 👋<br><br>
+I’m <strong>YatraGenie</strong>, your personal trip planner for glamping & farm stays across India 🌿✨<br><br>
+Let me show you how I can help with this example...`;
+                addMessage(introMessage, false);
+            }, 1500);
+
+            // Step 3: User scenario
+            setTimeout(() => {
+                addMessage(convo.user, true);
+            }, 4500);
+
+            // Step 4: Bot response
+            setTimeout(() => {
+                showTyping(3000);
+                setTimeout(() => {
+                    addMessage(convo.ai, false);
+                    setTimeout(() => {
+                        document.querySelectorAll('.starter-btn').forEach(btn => {
+                            btn.disabled = false;
+                        });
+                    }, 1000);
+                }, 3000);
+            }, 6000);
+        }
+
+        function runIntro() {
+            const chatMessages = document.getElementById('chatMessages');
+            chatMessages.innerHTML = '';
+
+            setTimeout(() => {
+                addMessage("Hi there! 👋", true);
+
+                setTimeout(() => {
+                    showTyping(2500);
+                    const introMessage = `Hi there 👋<br><br>
+I’m <strong>YatraGenie</strong>, your personal trip planner for glamping & farm stays across India 🌿✨<br><br>
+Tell me what you're in the mood for, and I’ll do the rest. Try one of these examples:`;
+                    addMessage(introMessage, false);
+
+                    setTimeout(() => {
+                        document.querySelectorAll('.starter-btn').forEach(btn => {
+                            btn.disabled = false;
+                        });
+                    }, 2000);
+                }, 1000);
+            }, 500);
+        }
+
+        function runScenario(type) {
+            if (isPlaying) return;
+
+            isPlaying = true;
+            const chatMessages = document.getElementById('chatMessages');
+            chatMessages.innerHTML = '';
+
+            document.querySelectorAll('.starter-btn').forEach(btn => {
+                btn.disabled = true;
+            });
+
+            const conversation = conversations[type];
+
+            setTimeout(() => {
+                addMessage(conversation.user, true);
+
+                setTimeout(() => {
+                    showTyping(2000);
+                    setTimeout(() => {
+                        addMessage(conversation.ai, false);
+                        isPlaying = false;
+                        document.querySelectorAll('.starter-btn').forEach(btn => {
+                            btn.disabled = false;
+                        });
+                    }, 2000);
+                }, 1000);
+            }, 500);
+        }
+
+        function addMessage(content, isUser = false) {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user-message' : 'ai-message'}`;
+
+            const bubbleDiv = document.createElement('div');
+            bubbleDiv.className = 'message-bubble';
+            bubbleDiv.innerHTML = content;
+
+            messageDiv.appendChild(bubbleDiv);
+            chatMessages.appendChild(messageDiv);
+
+            setTimeout(() => {
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }, 100);
+        }
+
+        function showTyping(duration = 1500) {
+            const indicator = document.getElementById('typingIndicator');
+            indicator.style.display = 'block';
+            setTimeout(() => {
+                indicator.style.display = 'none';
+            }, duration);
+        }
+
+        function resetToOpening() {
+            const openingScreen = document.getElementById('openingScreen');
+            const chatContainer = document.getElementById('chatContainer');
+            const dummyInput = document.getElementById('dummyInputContainer');
+
+            chatContainer.classList.remove('active');
+            dummyInput.style.display = 'none';
+            openingScreen.classList.remove('hidden');
+
+            isPlaying = false;
+            currentMode = null;
+
+            setTimeout(() => {
+                document.querySelectorAll('.starter-btn').forEach(btn => {
+                    btn.disabled = true;
+                });
+            }, 100);
+        }
+
+        // Initialize
+        window.onload = function () {
+            document.querySelectorAll('.starter-btn').forEach(btn => {
+                btn.disabled = true;
+            });
+        };
+    </script>
+</body>
+
+</html>
